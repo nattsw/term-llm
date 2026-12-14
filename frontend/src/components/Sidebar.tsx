@@ -1023,13 +1023,13 @@ function HubAgentRow({
   );
 }
 
-function HubAgents() {
+function useHubNavigation() {
   const store = useStore();
   const navigating = useRef(false);
   // A normal link click could unload this node before a sent (or queued)
   // reorder reaches the Hub. Modifier-clicks open another tab and do not
   // tear down this one, so leave their normal browser behavior untouched.
-  const onNavigate = (event: MouseEvent) => {
+  return (event: MouseEvent) => {
     if (
       event.defaultPrevented ||
       event.button !== 0 ||
@@ -1047,6 +1047,10 @@ function HubAgents() {
     const href = (event.currentTarget as HTMLAnchorElement).href;
     void store.waitForHubAgentOrder().then(() => window.location.assign(href));
   };
+}
+
+function HubAgents({ onNavigate }: { onNavigate: (event: MouseEvent) => void }) {
+  const store = useStore();
   const agents = store.hubAgents.value;
   const { list, reordering, announcement, controls } = useReorderableList(
     agents.map((agent) => agent.id),
@@ -1094,17 +1098,6 @@ function HubAgents() {
               />
             ))}
           </nav>
-          {store.config.hub?.url && (
-            <a
-              class="back-to-hub-link"
-              id="backToHubLink"
-              href={store.config.hub.url}
-              onClick={onNavigate}
-            >
-              <Icon class="sidebar-action-icon" name="arrow-left" />
-              <span>Back to Hub</span>
-            </a>
-          )}
           <div class="visually-hidden" role="status" aria-live="polite">
             {announcement}
           </div>
@@ -1176,6 +1169,7 @@ function isSidebarSessionVisible(session: Session): boolean {
 
 export function Sidebar() {
   const store = useStore();
+  const onNavigateToHub = useHubNavigation();
   const collapsed = store.sidebarCollapsed.value;
   const mobileOpen = store.sidebarOpen.value;
   const mobile = useMediaQuery('(max-width: 767px)');
@@ -1367,6 +1361,19 @@ export function Sidebar() {
               </button>
             </div>
           </div>
+          {store.config.hub?.url && (
+            <nav class="sidebar-hub-nav" aria-label="Hub">
+              <a
+                class="back-to-hub-link"
+                id="backToHubLink"
+                href={store.config.hub.url}
+                onClick={onNavigateToHub}
+              >
+                <Icon class="sidebar-action-icon" name="arrow-left" />
+                <span>Back to Hub</span>
+              </a>
+            </nav>
+          )}
           <div class="sidebar-content" id="sidebarContent">
             <div class="sidebar-search-wrap">
               <input
@@ -1405,7 +1412,7 @@ export function Sidebar() {
                   <span>Widgets</span>
                 </button>
               )}
-              {store.hubAgents.value.length > 0 && <HubAgents />}
+              {store.hubAgents.value.length > 0 && <HubAgents onNavigate={onNavigateToHub} />}
             </div>
             <AuthorFilter />
             <div

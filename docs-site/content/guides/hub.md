@@ -368,7 +368,7 @@ Each node's **Open** action navigates to `/node/<id>/`, a proxy onto that node's
 
 - The node's bearer token is injected **server-side**; tokens never reach the browser, and client-supplied `Authorization`, `Cookie`, and `X-Api-Key` headers are stripped before forwarding.
 - The node UI's baked-in base path (`<base>` tag and `window.TERM_LLM_UI_PREFIX`) is rebased onto `/node/<id>` so the SPA's API calls, service worker, and subresources all route back through the hub.
-- The hub injects `window.TERM_LLM_HUB` into the node's page, so the node's web UI shows a **Back to Hub** link in the sidebar (below Widgets).
+- The hub injects `window.TERM_LLM_HUB` into the node's page, so the node's web UI shows a **Back to Hub** link at the top of the sidebar, above the scrollable agent and chat lists.
 - Direct streams have no overall timeout. On reverse connections, upgrade **both Hub and node** so a slow download pauses its sender without blocking other requests. The Hub cancels a download if its proxy cannot drain a single frame within two minutes. This is not a time limit on the whole transfer. Older peers and SSE streams retain the bounded-queue cutoff: overflow cancels that request.
 - Each reverse tunnel admits 16 requests, including unfinished bodies. Another 64 can wait up to 2 seconds. Up to 32 SSE streams move to a separate pool when they start. A full tunnel returns `503` with `Retry-After: 1`, not `502`.
 

@@ -6989,7 +6989,7 @@ describe('Preact-owned chat surfaces', () => {
     },
   );
 
-  it('keeps Back to Hub inside the persisted collapsible Agents section', async () => {
+  it('keeps Back to Hub above Agents when the Agents section is collapsed', async () => {
     const store = new AppStore({
       ...config,
       hub: { url: '/hub/', nodeId: 'Dev', nodeBasePath: '/ui' },
@@ -7018,20 +7018,14 @@ describe('Preact-owned chat surfaces', () => {
       </StoreContext.Provider>,
     );
     const { container } = view;
-    const actions = container.querySelector('.sidebar-actions');
-    expect([...actions!.children].map((element) => element.className)).toEqual([
-      'new-chat-btn',
-      'widgets-sidebar-btn',
-      'session-group hub-agent-group',
-    ]);
-
     const agentsToggle = screen.getByRole('button', { name: 'Agents' });
-    const agentGroup = container.querySelector('.hub-agent-group');
     const agentsNav = screen.getByRole('navigation', { name: 'Agents' });
-    const backToHub = screen.getByRole('link', { name: 'Back to Hub' });
+    const backToHub = within(screen.getByRole('navigation', { name: 'Hub' })).getByRole('link', {
+      name: 'Back to Hub',
+    });
+    expect(backToHub).toHaveAttribute('href', '/hub/');
+    expect(backToHub.compareDocumentPosition(agentsToggle)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     expect(agentsToggle).toHaveAttribute('aria-expanded', 'true');
-    expect(agentGroup).toContainElement(backToHub);
-    expect(agentsNav.nextElementSibling).toBe(backToHub);
     expect(agentsNav).toContainElement(container.querySelector('.hub-agent-link'));
     expect(
       container.querySelector('.hub-agent-link[aria-current="true"] .hub-agent-name'),
@@ -7044,7 +7038,7 @@ describe('Preact-owned chat surfaces', () => {
     await userEvent.click(agentsToggle);
     expect(agentsToggle).toHaveAttribute('aria-expanded', 'false');
     expect(container.querySelector('.hub-agent-link')).toBeNull();
-    expect(screen.queryByRole('link', { name: 'Back to Hub' })).not.toBeInTheDocument();
+    expect(backToHub).toBeVisible();
     expect(screen.getByText('Agents need attention')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Agents' })).toBe(agentsToggle);
     expect(
@@ -7063,7 +7057,7 @@ describe('Preact-owned chat surfaces', () => {
       'aria-expanded',
       'false',
     );
-    expect(screen.queryByRole('link', { name: 'Back to Hub' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to Hub' })).toBeVisible();
   });
 
   it('reorders Hub agents directly in the sidebar by keyboard, menu, and link drag', async () => {

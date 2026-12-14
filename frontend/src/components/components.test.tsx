@@ -1269,6 +1269,28 @@ describe('Preact-owned chat surfaces', () => {
     expect(createStore().runtime.preferredSpeedTier.value).toBe('');
   });
 
+  it('keeps a saved Fast override selectable when the ChatGPT catalog is unavailable', async () => {
+    localStorage.setItem(STORAGE_BASE_KEYS.selectedSpeedTier, 'priority');
+    const store = createStore();
+    store.selectedProvider.value = 'chatgpt';
+    store.selectedModel.value = 'sol';
+    store.providers.value = [{ id: 'chatgpt', name: 'ChatGPT', service_tier: 'ultrafast' }];
+    render(
+      <StoreContext.Provider value={store}>
+        <Header />
+      </StoreContext.Provider>,
+    );
+
+    const trigger = screen.getByRole('button', { name: 'Runtime settings: sol, fast' });
+    await userEvent.click(trigger);
+    expect(screen.getByRole('radio', { name: 'Fast' })).toBeChecked();
+    await userEvent.click(screen.getByRole('radio', { name: 'Standard' }));
+    expect(trigger).toHaveAccessibleName('Runtime settings: sol');
+    expect(createStore().runtime.preferredSpeedTier.value).toBe('');
+    await userEvent.click(screen.getByRole('radio', { name: 'Fast' }));
+    expect(trigger).toHaveAccessibleName('Runtime settings: sol, fast');
+  });
+
   it('falls back from Ultrafast when changing models and restores the preferred speed', async () => {
     const store = createStore();
     store.selectedProvider.value = 'chatgpt';

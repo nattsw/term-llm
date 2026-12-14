@@ -164,31 +164,43 @@ describe('runtime request selection', () => {
     ]);
   });
 
-  it.each(['flex', 'scale', 'default'])(
-    'inherits the configured non-speed tier %s without sending an override',
-    (service_tier) => {
-      const model = {
-        id: 'gpt-5.6-sol',
-        name: 'gpt-5.6-sol',
-        service_tiers: [{ id: 'priority' }],
-      };
-      const body: Record<string, unknown> = {};
+  it.each([
+    ['chatgpt', 'fast', undefined],
+    ['chatgpt', 'UltraFast', undefined],
+    ['chatgpt', 'flex', ''],
+    ['chatgpt', 'scale', ''],
+    ['chatgpt', 'default', ''],
+    ['openai', 'fast', ''],
+  ])('inherits %s tier %s with preference %j', (provider, service_tier, speedTier) => {
+    const body = {};
+    const model = { id: 'sol', name: 'Sol', additional_speed_tiers: ['fast', 'ultrafast'] };
+    applyRuntimeToRequest(
+      body,
+      {},
+      { provider, model: model.id, effort: '', reasoningMode: '', speedTier },
+      catalog(model),
+      { id: provider, name: provider, service_tier },
+    );
+    expect(body).not.toHaveProperty('service_tier');
+  });
 
+  it.each([
+    ['fast', '', ''],
+    ['fast', 'ultrafast', 'priority'],
+    ['ultrafast', '', ''],
+    ['ultrafast', 'priority', 'priority'],
+  ])(
+    'resolves ChatGPT %s with preference %j without a catalog',
+    (service_tier, speedTier, expected) => {
+      const body = {};
       applyRuntimeToRequest(
         body,
         {},
-        {
-          provider: 'chatgpt',
-          model: model.id,
-          effort: 'medium',
-          reasoningMode: 'standard',
-          speedTier: '',
-        },
-        catalog(model),
-        { id: 'chatgpt', name: 'chatgpt', service_tier },
+        { provider: 'chatgpt', model: 'sol', effort: '', reasoningMode: '', speedTier },
+        catalog(),
+        { id: 'chatgpt', name: 'ChatGPT', service_tier },
       );
-
-      expect(body).not.toHaveProperty('service_tier');
+      expect(body).toHaveProperty('service_tier', expected);
     },
   );
 

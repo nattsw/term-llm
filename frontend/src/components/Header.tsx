@@ -3,11 +3,8 @@ import { useStore } from '../app/context';
 import {
   compactModelLabel,
   defaultModel,
-  runtimeSpeedOptions,
-  configuredServiceTier,
   isChatGPTProvider,
-  isSpeedTier,
-  resolveSpeedTier,
+  resolveRuntimeSpeed,
   speedTierName,
   resolveRuntimeModel,
   supportedEfforts,
@@ -84,13 +81,13 @@ function RuntimePicker() {
     !store.runtime.modelCatalogs.value[providerID];
   const efforts = supportedEfforts(model);
   const effort = efforts.includes(selection.effort) ? selection.effort : '';
-  const providerTier = configuredServiceTier(provider);
-  const tiers = runtimeSpeedOptions(model, providerTier, chatGPTModel);
   const preferredTier = store.runtime.preferredSpeedTier.value;
-  const fixedTier = Boolean(providerTier && (!chatGPTModel || !isSpeedTier(providerTier)));
-  const speedTier = fixedTier
-    ? providerTier
-    : resolveSpeedTier(tiers, preferredTier ?? (providerTier || selection.suffixTier || ''));
+  const { tiers, speedTier, fixedTier } = resolveRuntimeSpeed(
+    selection,
+    provider,
+    chatGPTModel,
+    preferredTier,
+  );
   const [speedNotice, setSpeedNotice] = useState('');
   const speedModelID = model?.id;
   const speedModelKey = speedModelID ? `${providerID}:${speedModelID}` : '';

@@ -3,9 +3,10 @@ import { useStore } from '../app/context';
 import {
   compactModelLabel,
   defaultModel,
-  selectableSpeedTiers,
+  runtimeSpeedOptions,
   configuredServiceTier,
   isChatGPTProvider,
+  isSpeedTier,
   resolveSpeedTier,
   speedTierName,
   resolveRuntimeModel,
@@ -83,13 +84,13 @@ function RuntimePicker() {
     !store.runtime.modelCatalogs.value[providerID];
   const efforts = supportedEfforts(model);
   const effort = efforts.includes(selection.effort) ? selection.effort : '';
-  const tiers = selectableSpeedTiers(model);
   const providerTier = configuredServiceTier(provider);
+  const tiers = runtimeSpeedOptions(model, providerTier, chatGPTModel);
   const preferredTier = store.runtime.preferredSpeedTier.value;
-  const speedTier =
-    providerTier && (!chatGPTModel || !model || !['priority', 'ultrafast'].includes(providerTier))
-      ? providerTier
-      : resolveSpeedTier(tiers, providerTier || (preferredTier ?? selection.suffixTier ?? ''));
+  const fixedTier = Boolean(providerTier && (!chatGPTModel || !isSpeedTier(providerTier)));
+  const speedTier = fixedTier
+    ? providerTier
+    : resolveSpeedTier(tiers, preferredTier ?? (providerTier || selection.suffixTier || ''));
   const [speedNotice, setSpeedNotice] = useState('');
   const speedModelID = model?.id;
   const speedModelKey = speedModelID ? `${providerID}:${speedModelID}` : '';
@@ -99,11 +100,11 @@ function RuntimePicker() {
     const changedModel = Boolean(prevSpeedModel.current);
     prevSpeedModel.current = speedModelKey;
     setSpeedNotice(
-      open && changedModel && !providerTier && preferredTier && preferredTier !== speedTier
+      open && changedModel && !fixedTier && preferredTier && preferredTier !== speedTier
         ? `${speedTierName(preferredTier)} isn't available for ${speedModelID}, so speed fell back to ${speedTierName(speedTier)}.`
         : '',
     );
-  }, [open, preferredTier, providerTier, speedModelID, speedModelKey, speedTier]);
+  }, [open, preferredTier, fixedTier, speedModelID, speedModelKey, speedTier]);
   useLayoutEffect(() => {
     if (!open || !trigger.current || !popover.current) return;
     positionPopover(trigger.current, popover.current);
@@ -253,17 +254,15 @@ function RuntimePicker() {
             ))}
           </SelectControl>
         </label>
-        {!providerTier && (
-          <RuntimeSpeedControl
-            id={popoverID}
-            tiers={tiers}
-            selected={speedTier}
-            onSelect={(tier) => {
-              setSpeedNotice('');
-              store.runtime.setSpeedTier(tier);
-            }}
-          />
-        )}
+        <RuntimeSpeedControl
+          id={popoverID}
+          tiers={tiers}
+          selected={speedTier}
+          onSelect={(tier) => {
+            setSpeedNotice('');
+            store.runtime.setSpeedTier(tier);
+          }}
+        />
         {speedNotice && (
           <div class="speed-notice" role="status">
             {speedNotice}

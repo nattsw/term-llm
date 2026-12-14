@@ -27,6 +27,7 @@ async function mockAPI(
     model?: string;
     catalogModel?: string;
     speeds?: boolean;
+    serviceTier?: string;
     attention?: boolean;
     shell?: boolean;
     headerContext?: boolean;
@@ -88,6 +89,7 @@ async function mockAPI(
             configured: true,
             is_default: true,
             default_model: model,
+            service_tier: options.serviceTier,
             models: options.speeds ? [catalogModel, 'gpt-6.2-astra'] : [catalogModel],
           },
         ],
@@ -1140,6 +1142,27 @@ test('breadcrumb crumbs mark hover and open state without a box and release focu
   await expect(project).not.toBeFocused();
   await expect(project).toHaveCSS('color', muted);
   await expect(chevron).toHaveCSS('transform', 'none');
+});
+
+test('Standard overrides the configured Fast default for the next reply', async ({ page }) => {
+  await open(page, '', { model: 'gpt-6.2-sol', speeds: true, serviceTier: 'fast' });
+  const trigger = page.getByRole('button', { name: /^Runtime settings: gpt-6.2-sol/ });
+  const badge = trigger.locator('.runtime-speed-badge');
+  await expect(badge).toHaveText('fast');
+  await trigger.click();
+  const picker = page.getByRole('dialog', { name: 'Runtime settings' });
+  await expect(picker.getByRole('radio', { name: 'Fast', exact: true })).toBeChecked();
+  await picker.locator('label[data-speed=""]').click();
+  await expect(picker.getByRole('radio', { name: 'Standard' })).toBeChecked();
+  await expect(badge).toHaveCount(0);
+  await picker.getByRole('button', { name: 'Close runtime settings' }).click();
+
+  const submitted = page.waitForRequest(
+    (request) => request.method() === 'POST' && request.url().endsWith('/v1/responses'),
+  );
+  await page.getByRole('textbox', { name: 'Message' }).fill('Reply at standard speed');
+  await page.getByRole('button', { name: 'Send message' }).click();
+  expect((await submitted).postDataJSON()).toHaveProperty('service_tier', '');
 });
 
 test('runtime speed supports keyboard selection and remembers Ultrafast across models', async ({

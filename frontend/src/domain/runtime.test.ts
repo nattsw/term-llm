@@ -164,8 +164,8 @@ describe('runtime request selection', () => {
     ]);
   });
 
-  it.each(['fast', 'UltraFast', 'flex', 'scale', 'default'])(
-    'inherits the provider-enforced %s tier without sending an override',
+  it.each(['flex', 'scale', 'default'])(
+    'inherits the configured non-speed tier %s without sending an override',
     (service_tier) => {
       const model = {
         id: 'gpt-5.6-sol',

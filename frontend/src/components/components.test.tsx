@@ -1269,40 +1269,6 @@ describe('Preact-owned chat surfaces', () => {
     expect(createStore().runtime.preferredSpeedTier.value).toBe('');
   });
 
-  it('inherits provider-enforced fast mode without showing a toggle', async () => {
-    const store = createStore();
-    store.selectedProvider.value = 'chatgpt';
-    store.selectedModel.value = 'gpt-5.6-sol';
-    store.providers.value = [
-      {
-        id: 'chatgpt',
-        name: 'chatgpt',
-        service_tier: 'priority',
-      },
-    ];
-    store.models.value = [
-      {
-        id: 'gpt-5.6-sol',
-        name: 'gpt-5.6-sol',
-        provider: 'chatgpt',
-        service_tiers: [{ id: 'priority', name: 'Fast', description: '2x speed, increased usage' }],
-      },
-    ];
-    render(
-      <StoreContext.Provider value={store}>
-        <Header />
-      </StoreContext.Provider>,
-    );
-
-    const trigger = screen.getByRole('button', {
-      name: 'Runtime settings: gpt-5.6-sol, fast',
-    });
-    expect(trigger.querySelector('.runtime-speed-badge')).toHaveTextContent('fast');
-    await userEvent.click(trigger);
-
-    expect(screen.queryByRole('switch', { name: 'Fast mode' })).not.toBeInTheDocument();
-  });
-
   it('falls back from Ultrafast when changing models and restores the preferred speed', async () => {
     const store = createStore();
     store.selectedProvider.value = 'chatgpt';

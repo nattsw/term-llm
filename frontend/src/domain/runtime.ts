@@ -132,13 +132,29 @@ export function resolveSpeedTier(tiers: SpeedTier[], preferred: string): string 
   return '';
 }
 
-export function selectableSpeedTiers(model: ModelOption | undefined): SpeedTier[] {
-  return modelSpeedTiers(model).filter(({ id }) => id === FAST_TIER || id === ULTRAFAST_TIER);
+export function isSpeedTier(tier: string): boolean {
+  return tier === FAST_TIER || tier === ULTRAFAST_TIER;
 }
 
-/** A configured provider tier is inherited, even when it is not a speed option. */
+export function selectableSpeedTiers(model: ModelOption | undefined): SpeedTier[] {
+  return modelSpeedTiers(model).filter(({ id }) => isSpeedTier(id));
+}
+
 export function configuredServiceTier(provider: ModelOption | undefined): string {
   return normalizeServiceTier(provider?.service_tier);
+}
+
+export function runtimeSpeedOptions(
+  model: ModelOption | undefined,
+  providerTier: string,
+  chatGPT: boolean,
+): SpeedTier[] {
+  if (providerTier && (!chatGPT || !isSpeedTier(providerTier))) return [];
+  if (!model && providerTier) {
+    // let the user clear a configured speed even if discovery failed
+    return [{ id: providerTier, name: speedTierName(providerTier), description: '' }];
+  }
+  return selectableSpeedTiers(model);
 }
 
 export function isChatGPTProvider(provider: ModelOption | undefined, fallbackID: string): boolean {
@@ -209,7 +225,10 @@ export function applyRuntimeToRequest(
   if (differs) body.model_swap = { mode: 'auto', fallback: 'handover' };
   if (supportsReasoningMode(target.info, selected.reasoningMode))
     body.reasoning = { mode: selected.reasoningMode === 'pro' ? 'pro' : 'standard' };
-  const tiers = selectableSpeedTiers(target.info);
-  if (target.info && (chatGPT || tiers.length) && !configuredServiceTier(providerInfo))
+  const providerTier = configuredServiceTier(providerInfo);
+  if (providerTier && (selected.speedTier === undefined || !chatGPT || !isSpeedTier(providerTier)))
+    return;
+  const tiers = runtimeSpeedOptions(target.info, providerTier, chatGPT);
+  if (tiers.length || (chatGPT && target.info))
     body.service_tier = resolveSpeedTier(tiers, selected.speedTier ?? target.suffixTier ?? '');
 }

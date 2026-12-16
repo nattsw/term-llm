@@ -882,6 +882,39 @@ func TestClaudeBinProvider_BuildArgsEffortPrecedence(t *testing.T) {
 	}
 }
 
+func TestClaudeBinProvider_DeferredToolsLaunchWithToolSearch(t *testing.T) {
+	bin := t.TempDir()
+	if err := os.WriteFile(filepath.Join(bin, "claude"), []byte("#!/bin/sh\nexit 0\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin)
+	t.Setenv("ENABLE_TOOL_SEARCH", "")
+	p := NewClaudeBinProvider("sonnet", nil)
+	shell := core.ToolSpec{Name: "shell", Schema: map[string]any{"type": "object"}}
+	deferred := core.ToolSpec{Name: "github__list_issues", Schema: map[string]any{"type": "object"}, DeferLoading: true}
+	for _, tc := range []struct {
+		tools                []core.ToolSpec
+		builtins, toolSearch string
+	}{
+		{tools: []core.ToolSpec{shell}, builtins: "", toolSearch: "false"},
+		{tools: []core.ToolSpec{shell, deferred}, builtins: "ToolSearch", toolSearch: "true"},
+	} {
+		args, _ := p.buildArgs(t.Context(), core.Request{Tools: tc.tools}, eventSender{})
+		if got := argValue(args, "--tools"); got != tc.builtins {
+			t.Fatalf("%d tools: --tools = %q, want %q", len(tc.tools), got, tc.builtins)
+		}
+		cmd, stdin, owned, _, err := p.prepareClaudeCommand(t.Context(), args, "", "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = stdin.Close()
+		owned.Close()
+		if got := envValue(cmd.Env, "ENABLE_TOOL_SEARCH"); got != tc.toolSearch {
+			t.Fatalf("%d tools: ENABLE_TOOL_SEARCH = %q, want %q", len(tc.tools), got, tc.toolSearch)
+		}
+	}
+}
+
 func TestClaudeBinProvider_BuildArgsDisablesBuiltInClaudeTools(t *testing.T) {
 	p := NewClaudeBinProvider("sonnet", nil)
 
@@ -2342,13 +2375,14 @@ func TestClaudeMCPToolSpecsPublishClaudeCodeHints(t *testing.T) {
 	specs := claudeMCPToolSpecs([]core.ToolSpec{
 		{Name: "shell", Schema: map[string]any{"type": "object"}},
 		{Name: "read_file", Schema: map[string]any{"type": "object"}},
+		{Name: "github__list_issues", Schema: map[string]any{"type": "object"}, DeferLoading: true},
 	})
-	if len(specs) != 2 {
-		t.Fatalf("specs = %d, want 2", len(specs))
+	if len(specs) != 3 {
+		t.Fatalf("specs = %d, want 3", len(specs))
 	}
 	for _, spec := range specs {
-		if spec.Meta["anthropic/alwaysLoad"] != true {
-			t.Fatalf("%s alwaysLoad = %#v", spec.Name, spec.Meta)
+		if _, alwaysLoad := spec.Meta["anthropic/alwaysLoad"]; alwaysLoad == (spec.Name == "github__list_issues") {
+			t.Fatalf("%s alwaysLoad = %#v, want it only on tools that are not DeferLoading", spec.Name, spec.Meta)
 		}
 		if spec.Meta["anthropic/maxResultSizeChars"] != claudeMCPMaxResultSizeChars {
 			t.Fatalf("%s maxResultSizeChars = %#v", spec.Name, spec.Meta)

@@ -126,7 +126,7 @@ func writeConfig(dir, url, token string) error {
 	}
 	servers := map[string]any{}
 	if url != "" {
-		servers["term-llm"] = map[string]any{"serverUrl": url, "headers": map[string]string{"Authorization": "Bearer " + token}, "timeoutSeconds": 86400}
+		servers[bridgeServerName] = map[string]any{"serverUrl": url, "headers": map[string]string{"Authorization": "Bearer " + token}, "timeoutSeconds": 86400}
 	}
 	data, err := json.Marshal(map[string]any{"mcpServers": servers})
 	if err != nil {

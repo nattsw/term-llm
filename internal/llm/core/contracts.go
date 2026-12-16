@@ -670,6 +670,10 @@ type ToolSpec struct {
 	Strict         bool
 	AllowedCallers []string               // Immutable caller allow-list (for example, "programmatic").
 	OutputSchema   map[string]interface{} // Optional structured output schema for PTC callers.
+	// DeferLoading lets a provider whose client has its own deferred tool
+	// search (Claude Code tool search, agy lazy MCP loading) hide this schema
+	// until the model searches for it. Providers without one send it in full.
+	DeferLoading bool `json:",omitempty"`
 }
 
 // ToolChoiceMode controls tool selection behavior.

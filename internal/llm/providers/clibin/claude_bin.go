@@ -519,6 +519,7 @@ func (p *ClaudeBinProvider) newClaudeCommandError(cmdErr error, exitCode int, ar
 	stdin, stdinTruncated := truncateCLIDiagnosticString(userPrompt, claudeDiagnosticStdinMaxBytes)
 	sum := sha256.Sum256([]byte(userPrompt))
 	env, removedEnv := p.commandEnvDebugFields(effort)
+	env[claudeToolSearchEnv] = claudeToolSearchEnvValue(args)
 	return &ClaudeCommandError{
 		BinName:        "claude",
 		ErrorType:      "claude_cli_command",
@@ -1195,8 +1196,9 @@ func (p *ClaudeBinProvider) buildArgs(ctx context.Context, req core.Request, sen
 	// Disable all built-in Claude Code tools. MCP tools supplied via --mcp-config
 	// are still exposed by Claude Code even when this is empty; that gives
 	// term-llm a clean tool boundary: no Bash/Edit/Read/etc from Claude Code,
-	// only the MCP bridge tools term-llm explicitly configures.
-	args = append(args, "--tools", "")
+	// only the MCP bridge tools term-llm explicitly configures, plus ToolSearch
+	// when some of them are deferred.
+	args = append(args, "--tools", claudeBuiltinTools(req.Tools))
 
 	// Session resume for multi-turn conversations. Ephemeral one-shot requests
 	// must never append themselves to an existing Claude CLI session.
@@ -1256,14 +1258,16 @@ func writeClaudeMCPConfig(endpoint cliMCPEndpoint) (string, error) {
 }
 
 // claudeMCPToolSpecs adds Claude Code's per-tool hints to the shared bridge
-// specs: never defer the tool behind tool search, and let results up to
-// claudeMCPMaxResultSizeChars through inline.
+// specs: keep the tool out of tool search unless term-llm marked it
+// DeferLoading, and let results up to claudeMCPMaxResultSizeChars through inline.
 func claudeMCPToolSpecs(tools []core.ToolSpec) []mcphttp.ToolSpec {
 	specs := mcpToolSpecs(tools)
 	for i := range specs {
 		specs[i].Meta = map[string]any{
-			"anthropic/alwaysLoad":         true,
 			"anthropic/maxResultSizeChars": claudeMCPMaxResultSizeChars,
+		}
+		if !tools[i].DeferLoading {
+			specs[i].Meta["anthropic/alwaysLoad"] = true
 		}
 	}
 	return specs

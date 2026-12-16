@@ -22,8 +22,9 @@ var forcedClaudeCodeIsolationEnv = map[string]string{
 	"CLAUDE_CODE_DISABLE_ADVISOR_TOOL":         "1",
 	"CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS":   "1",
 	// Tool search defers MCP tools until the model searches for them. Every
-	// term-llm tool is an MCP tool, so it must never hide the catalogue.
-	"ENABLE_TOOL_SEARCH": "false",
+	// term-llm tool is an MCP tool, so it stays off unless the launch enables
+	// ToolSearch for DeferLoading tools (see withClaudeToolSearchEnv).
+	claudeToolSearchEnv: "false",
 }
 
 // ignoredInheritedClaudeCodeEnv lists shell variables aimed at interactive

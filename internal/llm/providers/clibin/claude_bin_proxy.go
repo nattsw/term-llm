@@ -24,7 +24,7 @@ func (p *ClaudeBinProvider) prepareClaudeCommand(ctx context.Context, args []str
 		return nil, nil, nil, "", fmt.Errorf("prepare claude command: %w", err)
 	}
 	cmd.WaitDelay = claudeCommandWaitDelay
-	cmd.Env = p.buildCommandEnv(effort)
+	cmd.Env = withClaudeToolSearchEnv(p.buildCommandEnv(effort), args)
 	// Read the account before launch preparation strips the proxy route marker.
 	account := p.claudeLaunchAccount(cmd.Env)
 	cleanup, err := prepareClaudeLaunch(ctx, "claude-bin", cmd)

@@ -4,11 +4,35 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"github.com/term-llm/term-llm/internal/llm/core"
 	"github.com/term-llm/term-llm/internal/llm/providers/mcpcontent"
 	"github.com/term-llm/term-llm/internal/mcphttp"
 )
+
+// bridgeServerName is the mcp_config.json name of the term-llm tool bridge.
+const bridgeServerName = "term-llm"
+
+// bridgeToolName returns the term-llm bridge tool an agy tool call targets.
+// agy names always-load MCP tools mcp_<server>_<tool> and reaches lazily
+// loaded ones through its call_mcp_tool built-in.
+func bridgeToolName(name string, rawInput json.RawMessage) (string, bool) {
+	if tool, ok := strings.CutPrefix(name, "mcp_"+bridgeServerName+"_"); ok {
+		return tool, true
+	}
+	if name != "call_mcp_tool" {
+		return "", false
+	}
+	var input struct {
+		ServerName string
+		ToolName   string
+	}
+	if json.Unmarshal(rawInput, &input) != nil || input.ServerName != bridgeServerName || input.ToolName == "" {
+		return "", false
+	}
+	return input.ToolName, true
+}
 
 func (p *Provider) prepareBridge(req core.Request) error {
 	data, err := json.Marshal(req.Tools)
@@ -44,7 +68,13 @@ func (p *Provider) prepareBridge(req core.Request) error {
 		if kind, _ := tool.Schema["type"].(string); kind != "object" {
 			return fmt.Errorf("tool %q requires object input schema", tool.Name)
 		}
-		specs = append(specs, mcphttp.ToolSpec{Name: tool.Name, Description: tool.Description, Schema: tool.Schema, Meta: map[string]any{"antigravity/alwaysLoad": true}})
+		spec := mcphttp.ToolSpec{Name: tool.Name, Description: tool.Description, Schema: tool.Schema}
+		// agy drops the largest always-load definitions once they pass its
+		// tool budget, so only tools term-llm did not mark deferrable are eager.
+		if !tool.DeferLoading {
+			spec.Meta = map[string]any{"antigravity/alwaysLoad": true}
+		}
+		specs = append(specs, spec)
 	}
 	specs = append(specs, mcphttp.ToolSpec{Name: "read_spill", Description: "Read the full session-scoped output or prompt attachment named by a spill marker. Offset is a UTF-8 byte offset; use the returned next offset.", Schema: map[string]any{"type": "object", "properties": map[string]any{"id": map[string]any{"type": "string"}, "offset": map[string]any{"type": "integer", "minimum": 0}}, "required": []string{"id", "offset"}}, Meta: map[string]any{"antigravity/alwaysLoad": true}})
 	bridge := mcphttp.NewServer(p.executeTool)

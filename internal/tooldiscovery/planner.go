@@ -661,6 +661,8 @@ func (p *Planner) selectSurface(provider core.Provider, req *core.Request, key, 
 
 	base := removeMCPAndSearch(req.Tools, snapshot.Tools)
 	selection := buildToolSurfaceSelection(authorized, state.active, resolved, strategy)
+	delegatedDeferral := p.delegatedDeferral(provider, strategy, len(authorized))
+	markDeferLoading(&selection, authorized, delegatedDeferral, always, explicitSet, forced)
 	if err := p.applyToolSurfaceSelection(req, engine, snapshot, initialToolNames, base, resolved, strategy, selection); err != nil {
 		p.searchAllowed[runID] = false
 		p.mu.Unlock()
@@ -691,14 +693,7 @@ func (p *Planner) selectSurface(provider core.Provider, req *core.Request, key, 
 		}
 	}
 	state.catalogueHash = snapshot.Hash
-	reason := fmt.Sprintf("%d authorised MCP tools", len(authorized))
-	if p.mode == ModeAuto {
-		if resolved == ModeDeferred {
-			reason = fmt.Sprintf("%d MCP tools exceed configured threshold %d", len(authorized), p.threshold)
-		} else {
-			reason = fmt.Sprintf("%d MCP tools are at or below configured threshold %d", len(authorized), p.threshold)
-		}
-	}
+	reason := p.selectionReason(resolved, delegatedDeferral, len(authorized))
 	state.lastDiagnostics = core.ToolDiscoveryDiagnostics{
 		ConfiguredMode:     string(p.mode),
 		ResolvedMode:       string(resolved),

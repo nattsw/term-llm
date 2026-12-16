@@ -318,6 +318,11 @@ func (m *Model) writeMCPModelAccessStatus(b *strings.Builder, catalogueCount int
 		}
 		fmt.Fprintf(b, "%d active, %d deferred via %s\n", diagnostics.PinnedCount+diagnostics.ActiveMCPCount, diagnostics.DeferredCount, control)
 	case "eager":
+		if diagnostics.DeferredCount > 0 {
+			// a CLI bridge gets every schema but its client's tool search hides the deferred ones
+			fmt.Fprintf(b, "%d active, %d deferred via the provider's own tool search\n", diagnostics.PinnedCount+diagnostics.ActiveMCPCount, diagnostics.DeferredCount)
+			break
+		}
 		fmt.Fprintf(b, "%d tools included directly\n", authorized)
 	default:
 		fmt.Fprintf(b, "%d tools authorised (%s mode)\n", authorized, diagnostics.ResolvedMode)

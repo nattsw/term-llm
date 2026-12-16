@@ -291,16 +291,30 @@ func TestPermissionAllowlist(t *testing.T) {
 	p := fixtureProvider(t)
 	p.active = &turn{sessionID: "safe", ctx: context.Background(), registered: map[string]bool{"echo": true, "read_spill": true}, permissions: map[string]string{}}
 	h := &handler{provider: p}
-	for _, name := range []string{"mcp_term-llm_echo", "run_command", "mcp_other_echo", "list_resources"} {
-		params, _ := json.Marshal(map[string]any{"sessionId": "safe", "toolCall": map[string]string{"name": name, "toolCallId": "call"}, "options": []map[string]string{{"optionId": "yes", "kind": "allow_once"}, {"optionId": "no", "kind": "reject_once"}}})
+	lazy := func(server, tool string) map[string]any {
+		return map[string]any{"name": "call_mcp_tool", "rawInput": map[string]any{"ServerName": server, "ToolName": tool, "Arguments": map[string]any{}}}
+	}
+	for _, tc := range []struct {
+		toolCall map[string]any
+		allowed  bool
+	}{
+		{map[string]any{"name": "mcp_term-llm_echo"}, true},
+		{lazy("term-llm", "echo"), true},
+		{map[string]any{"name": "run_command"}, false},
+		{map[string]any{"name": "mcp_other_echo"}, false},
+		{map[string]any{"name": "list_resources"}, false},
+		{lazy("other", "echo"), false},
+		{lazy("term-llm", "unregistered"), false},
+	} {
+		tc.toolCall["toolCallId"] = "call"
+		params, _ := json.Marshal(map[string]any{"sessionId": "safe", "toolCall": tc.toolCall, "options": []map[string]string{{"optionId": "yes", "kind": "allow_once"}, {"optionId": "no", "kind": "reject_once"}}})
 		result, rpcErr := h.HandleRequest(context.Background(), "session/request_permission", params)
 		if rpcErr != nil {
 			t.Fatal(rpcErr)
 		}
 		data, _ := json.Marshal(result)
-		allowed := strings.Contains(string(data), `"optionId":"yes"`)
-		if allowed != (name == "mcp_term-llm_echo") {
-			t.Fatalf("%s: %s", name, data)
+		if allowed := strings.Contains(string(data), `"optionId":"yes"`); allowed != tc.allowed {
+			t.Fatalf("%v: %s", tc.toolCall, data)
 		}
 	}
 	p.active = nil

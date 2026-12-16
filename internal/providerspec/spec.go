@@ -73,13 +73,16 @@ type Spec struct {
 	// FixedToolBridge marks CLI-backed providers whose tool set is fixed by an
 	// external bridge (tool discovery cannot add or remove tools).
 	FixedToolBridge bool
-	CacheOnly       bool
-	Availability    Availability
-	Type            Type
-	ConfigDefault   bool
-	ShowInConfig    bool
-	ResetTemplate   bool
-	Defaults        []DefaultField
+	// BridgeDefersTools marks fixed bridges whose CLI client hides tools marked
+	// core.ToolSpec.DeferLoading behind its own tool search.
+	BridgeDefersTools bool
+	CacheOnly         bool
+	Availability      Availability
+	Type              Type
+	ConfigDefault     bool
+	ShowInConfig      bool
+	ResetTemplate     bool
+	Defaults          []DefaultField
 
 	Description string
 	Credential  Credential
@@ -356,7 +359,7 @@ var specs = []Spec{
 		Credential:  CredentialOAuth, Setup: "run term-llm auth login copilot",
 	},
 	{
-		Name: "claude-bin", ModelListing: ModelListingClaudeBin, ModelListTimeoutSeconds: 45, FixedToolBridge: true, CredentialLabel: "claude-bin CLI (no key needed)", Aliases: []string{"claude cli"}, Type: TypeClaudeBin, HeaderPolicy: HeaderPolicyExternal, Availability: AvailabilityClaude, Wizard: WizardSpec{Order: 5, Label: "Claude Code CLI - local credentials", Hint: "install Claude Code CLI"},
+		Name: "claude-bin", ModelListing: ModelListingClaudeBin, ModelListTimeoutSeconds: 45, FixedToolBridge: true, BridgeDefersTools: true, CredentialLabel: "claude-bin CLI (no key needed)", Aliases: []string{"claude cli"}, Type: TypeClaudeBin, HeaderPolicy: HeaderPolicyExternal, Availability: AvailabilityClaude, Wizard: WizardSpec{Order: 5, Label: "Claude Code CLI - local credentials", Hint: "install Claude Code CLI"},
 		Defaults:    []DefaultField{{"model", "sonnet"}, {"fast_model", "haiku"}},
 		Description: "Local Claude Code credentials (claude-bin CLI)",
 		Credential:  CredentialNone, Setup: "install Claude Code (claude on PATH)",
@@ -374,7 +377,7 @@ var specs = []Spec{
 		Credential:  CredentialOAuth, APIKeyEnv: "CURSOR_API_KEY", Setup: "run cursor-agent login or set CURSOR_API_KEY",
 	},
 	{
-		Name: "agy-bin", FixedToolBridge: true, ModelListTimeoutSeconds: 45, CredentialLabel: "agy Antigravity login (no key needed)", Aliases: []string{"agy cli"}, Type: TypeAgyBin, HeaderPolicy: HeaderPolicyExternal, ModelListing: ModelListingAgyBin, Availability: AvailabilityAgyBin, Wizard: WizardSpec{Order: 8, Label: "Antigravity agy CLI - Google subscription", Hint: "install agy; use term-llm agy-login for a personal profile"},
+		Name: "agy-bin", FixedToolBridge: true, BridgeDefersTools: true, ModelListTimeoutSeconds: 45, CredentialLabel: "agy Antigravity login (no key needed)", Aliases: []string{"agy cli"}, Type: TypeAgyBin, HeaderPolicy: HeaderPolicyExternal, ModelListing: ModelListingAgyBin, Availability: AvailabilityAgyBin, Wizard: WizardSpec{Order: 8, Label: "Antigravity agy CLI - Google subscription", Hint: "install agy; use term-llm agy-login for a personal profile"},
 		Defaults:    []DefaultField{{"model", "gemini-3.6-flash-high"}, {"fast_model", "gemini-3.6-flash-low"}},
 		Description: "Antigravity subscription through the local agy CLI",
 		Credential:  CredentialOAuth, Setup: "install agy; use term-llm agy-login or a shared-login proxy",

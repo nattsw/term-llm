@@ -55,8 +55,17 @@ func runDiscoveryTestServer() {
 
 func startDiscoveryTestManager(t *testing.T) *internalmcp.Manager {
 	t.Helper()
+	return startDiscoveryTestManagerWith(t, internalmcp.ServerConfig{})
+}
+
+// startDiscoveryTestManagerWith starts the 25-tool federation test server with
+// extra presentation settings such as AlwaysLoad.
+func startDiscoveryTestManagerWith(t *testing.T, server internalmcp.ServerConfig) *internalmcp.Manager {
+	t.Helper()
+	server.Command = os.Args[0]
+	server.Env = map[string]string{discoveryTestServerEnv: "1"}
 	manager := internalmcp.NewManagerWithConfig(&internalmcp.Config{Servers: map[string]internalmcp.ServerConfig{
-		"federation": {Command: os.Args[0], Env: map[string]string{discoveryTestServerEnv: "1"}},
+		"federation": server,
 	}})
 	t.Cleanup(manager.StopAll)
 	updates := make(chan internalmcp.StatusUpdate, 2) // Starting and then Ready or a failure.
@@ -670,8 +679,54 @@ func TestFixedCLIBridgeResolvesEager(t *testing.T) {
 	if hasTool(request.Tools, ToolSearchName) {
 		t.Fatal("fixed bridge received generic dynamic tool_search")
 	}
+	for _, tool := range request.Tools {
+		if tool.DeferLoading {
+			t.Fatalf("%s marked DeferLoading for a bridge without its own tool search", tool.Name)
+		}
+	}
 	diagnostics, _ := eng.ToolDiscoveryDiagnostics("bridge")
 	if diagnostics.Strategy != string(StrategyDelegated) || diagnostics.ResolvedMode != string(ModeEager) {
+		t.Fatalf("bridge diagnostics = %+v", diagnostics)
+	}
+}
+
+type deferringBridgeMockProvider struct{ *mockprovider.MockProvider }
+
+func (p *deferringBridgeMockProvider) Credential() string { return "claude-bin" }
+
+func TestDeferringCLIBridgeGetsEveryToolWithDeferLoadingHints(t *testing.T) {
+	t.Parallel()
+	manager := startDiscoveryTestManagerWith(t, internalmcp.ServerConfig{AlwaysLoad: []string{"special_action"}})
+	provider := &deferringBridgeMockProvider{MockProvider: mockprovider.NewMockProvider("Claude CLI test")}
+	provider.AddTextResponse("done")
+	eng := engine.NewEngine(provider, nil)
+	// default auto mode: the 25-tool catalogue is over the threshold of 24
+	if _, err := NewPlanner(config.ToolDiscoveryConfig{}, manager, eng); err != nil {
+		t.Fatal(err)
+	}
+	stream, err := eng.Stream(context.Background(), core.Request{EnableToolDiscovery: true, SessionID: "bridge", Messages: []core.Message{core.UserText("hi")}, MaxTurns: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	drainStream(t, stream)
+	request := provider.RecordedRequests()[0]
+	var loaded []string
+	deferred := 0
+	for _, tool := range request.Tools {
+		if tool.DeferLoading {
+			deferred++
+		} else {
+			loaded = append(loaded, tool.Name)
+		}
+	}
+	if len(request.Tools) != 25 || deferred != 24 || len(loaded) != 1 || loaded[0] != "federation__special_action" {
+		t.Fatalf("bridge tools = %d, deferred = %d, loaded = %v; want all 25 with only the always_load tool loaded", len(request.Tools), deferred, loaded)
+	}
+	if hasTool(request.Tools, ToolSearchName) {
+		t.Fatal("bridge with its own tool search received term-llm tool_search")
+	}
+	diagnostics, _ := eng.ToolDiscoveryDiagnostics("bridge")
+	if diagnostics.PinnedCount != 1 || diagnostics.DeferredCount != 24 || !strings.Contains(diagnostics.Reason, "exceed") {
 		t.Fatalf("bridge diagnostics = %+v", diagnostics)
 	}
 }

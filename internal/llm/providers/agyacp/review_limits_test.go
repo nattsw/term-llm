@@ -213,6 +213,12 @@ func grantBridge(t *testing.T, h *handler, name, id string) {
 }
 func callBridge(t *testing.T, p *Provider, name string, args, meta any) string {
 	t.Helper()
+	return bridgeRPC(t, p, "tools/call", map[string]any{"name": name, "arguments": args, "_meta": meta})
+}
+
+// bridgeRPC posts one JSON-RPC request to the bridge named in mcp_config.json.
+func bridgeRPC(t *testing.T, p *Provider, method string, params any) string {
+	t.Helper()
 	data, err := os.ReadFile(filepath.Join(p.state.SessionDir, "config", "mcp_config.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -225,7 +231,7 @@ func callBridge(t *testing.T, p *Provider, name string, args, meta any) string {
 	}
 	_ = json.Unmarshal(data, &config)
 	server := config.Servers["term-llm"]
-	body, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": map[string]any{"name": name, "arguments": args, "_meta": meta}})
+	body, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": 1, "method": method, "params": params})
 	request, _ := http.NewRequest("POST", server.URL, bytes.NewReader(body))
 	request.Header.Set("Accept", "application/json, text/event-stream")
 	request.Header.Set("Content-Type", "application/json")

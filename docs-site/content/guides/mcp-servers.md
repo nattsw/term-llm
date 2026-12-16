@@ -451,6 +451,13 @@ tool_discovery:
 
 ChatGPT OAuth `gpt-6-luna` supports native client-executed search. Qwen/Ollama and conventional providers use portable search. Native loading keeps selected schemas in provider discovery output rather than rebuilding the ordinary top-level tool array. Selected MCP tools are grouped under their server namespace on the ChatGPT wire, but discovery, authorization, and execution remain child-granular: selecting one child never loads its siblings. Namespace descriptions use bounded MCP server instructions/metadata when available.
 
+CLI-backed providers run the tool loop inside their own client, so term-llm cannot add a tool to them in the middle of a turn. They always receive every authorised schema. When the catalogue is deferred, claude-bin and agy-bin use the client's own deferred loading for the MCP tools that are not pinned:
+
+- claude-bin turns on Claude Code's `ToolSearch` tool (`--tools ToolSearch`, `ENABLE_TOOL_SEARCH=true`) and sends `anthropic/alwaysLoad` only for the tools that stay loaded. With `providers.claude-bin.thinking_summaries: false`, claude-bin sets `CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS`, which turns tool search off, so Claude Code loads every MCP tool.
+- agy-bin sends `antigravity/alwaysLoad` only for the tools that stay loaded. agy loads the other tools lazily and calls them through its `call_mcp_tool` tool.
+
+term-llm's own tools (such as `shell`, `edit_file`, `read_file` and `spawn_script`), MCP `always_load` tools, explicitly allowed tools and a forced tool choice always stay loaded. Set `mode: eager` to turn this off. grok-bin, cursor-bin and vibe-bin always load every schema.
+
 The provider-neutral catalogue still retains each tool's flattened executable name (`server__tool`) alongside explicit namespace and child identity. Portable discovery and function-only providers continue using the flattened name, so sessions can move across providers. Native namespace calls are routed through the explicit identity metadata and must match a currently loaded, authorised child; term-llm does not infer authorization by splitting a name or by accepting a namespace alone.
 
 Pin frequent tools so they remain immediately visible when the catalogue is deferred. `always_load` uses the original server tool name:

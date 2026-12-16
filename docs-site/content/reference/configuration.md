@@ -1146,7 +1146,7 @@ tool_discovery:
 | Key | Default | Meaning |
 |---|---:|---|
 | `mode` | `auto` | `auto` eagerly exposes catalogues at or below `threshold` and defers larger catalogues; `eager` and `deferred` force either behavior. |
-| `strategy` | `auto` | `auto` uses verified provider-native discovery when available and otherwise portable `tool_search`; `portable` or `native` force one path. |
+| `strategy` | `auto` | `auto` uses verified provider-native discovery when available and otherwise portable `tool_search`; `portable` or `native` force one path. claude-bin and agy-bin always use their client's own deferred loading. |
 | `threshold` | `24` | Authorized MCP tool count at or below which `auto` mode remains eager. |
 | `max_active_tools` | `300` | Maximum unpinned, dynamically visible MCP schemas. A value of `0` selects the default 300. |
 

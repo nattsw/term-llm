@@ -49,8 +49,9 @@ func (h *handler) HandleRequest(ctx context.Context, method string, params json.
 	var req struct {
 		SessionID string `json:"sessionId"`
 		ToolCall  struct {
-			ToolCallID string `json:"toolCallId"`
-			Name       string `json:"name"`
+			ToolCallID string          `json:"toolCallId"`
+			Name       string          `json:"name"`
+			RawInput   json.RawMessage `json:"rawInput"`
 		} `json:"toolCall"`
 		Options []struct {
 			OptionID string `json:"optionId"`
@@ -64,8 +65,8 @@ func (h *handler) HandleRequest(ctx context.Context, method string, params json.
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	t := p.active
-	name := strings.TrimPrefix(req.ToolCall.Name, "mcp_term-llm_")
-	allow := t != nil && !t.req.Ephemeral && !p.noTools && t.sessionID != "" && req.SessionID == t.sessionID && t.ctx.Err() == nil && !t.inlineCancelled && req.ToolCall.ToolCallID != "" && strings.HasPrefix(req.ToolCall.Name, "mcp_term-llm_") && t.registered[name]
+	name, bridged := bridgeToolName(req.ToolCall.Name, req.ToolCall.RawInput)
+	allow := t != nil && !t.req.Ephemeral && !p.noTools && t.sessionID != "" && req.SessionID == t.sessionID && t.ctx.Err() == nil && !t.inlineCancelled && req.ToolCall.ToolCallID != "" && bridged && t.registered[name]
 	selected := ""
 	preferred := "reject_once"
 	if allow {
@@ -161,7 +162,7 @@ func (p *Provider) updateTurn(t *turn, u sessionUpdate) ([]core.Event, bool, boo
 		return []core.Event{{Type: core.EventContextUsage, Context: &core.ContextUsage{UsedTokens: u.Used, Window: u.Size}}}, false, false
 	case "tool_call":
 		t.hadToolCalls = true
-		if u.Name != "" && !strings.HasPrefix(u.Name, "mcp_term-llm_") {
+		if _, bridged := bridgeToolName(u.Name, u.RawInput); u.Name != "" && !bridged {
 			if t.nativeCalls == nil {
 				t.nativeCalls = map[string]*core.ToolActivity{}
 			}

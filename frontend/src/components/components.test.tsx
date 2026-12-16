@@ -170,7 +170,6 @@ describe('Preact-owned chat surfaces', () => {
         <div contentEditable="plaintext-only" tabIndex={0}>
           Editable
         </div>
-        <button>Action</button>
         <div class="shell-overlay" tabIndex={0}>
           Terminal
         </div>
@@ -182,7 +181,6 @@ describe('Preact-owned chat surfaces', () => {
     for (const target of [
       screen.getByRole('textbox', { name: 'Search' }),
       container.querySelector('[contenteditable]')!,
-      screen.getByRole('button', { name: 'Action' }),
       screen.getByText('Terminal'),
       screen.getByRole('menu'),
     ]) {
@@ -201,6 +199,26 @@ describe('Preact-owned chat surfaces', () => {
     );
     fireEvent.keyDown(document.body, { key: 'a' });
     expect(store.prompt.value).toBe('');
+    store.dispose();
+  });
+
+  it('moves typing to the composer after a button or link was clicked', async () => {
+    const store = createStore();
+    render(
+      <StoreContext.Provider value={store}>
+        <Composer />
+        <button>Copy response</button>
+        <a href="#elsewhere">Elsewhere</a>
+      </StoreContext.Provider>,
+    );
+    const textbox = screen.getByRole('textbox', { name: 'Message' });
+    await userEvent.click(screen.getByRole('button', { name: 'Copy response' }));
+    await userEvent.keyboard('Hi');
+    expect(textbox).toHaveFocus();
+    screen.getByRole('link', { name: 'Elsewhere' }).focus();
+    await userEvent.keyboard('!');
+    expect(textbox).toHaveFocus();
+    expect(store.prompt.value).toBe('Hi!');
     store.dispose();
   });
 

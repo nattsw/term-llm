@@ -426,12 +426,15 @@ function ConversationComposer() {
       )
         return;
       const target = event.composedPath()[0];
+      // Buttons and links keep focus after a click but ignore printable keys,
+      // so typing from them goes to the composer. Modal popovers make the
+      // composer inert, so the focus check below leaves their keys alone.
       if (
         target instanceof Element &&
         target.closest(
-          'input, textarea, select, button, a[href], summary, [contenteditable], ' +
+          'input, textarea, select, [contenteditable], ' +
             '[role="textbox"], [role="combobox"], [role="menu"], [role="listbox"], ' +
-            '[role="slider"], [role="spinbutton"], [role="button"], .shell-overlay',
+            '[role="slider"], [role="spinbutton"], .shell-overlay',
         )
       )
         return;

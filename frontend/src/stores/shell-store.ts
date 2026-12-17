@@ -68,6 +68,8 @@ export class ShellStore {
   private generationValue = 0;
   private transport: ShellTransport | null = null;
   private transportLoad: Promise<ShellTransport> | null = null;
+  // Latest terminal size reported while connect() waits for the transport chunk.
+  private pendingSize: { cols: number; rows: number } | null = null;
 
   constructor(
     private readonly endpoints: Endpoints,
@@ -170,6 +172,13 @@ export class ShellStore {
     const sessionId = this.sessionId.peek();
     if (!this.bindingActive(sessionId)) return;
     const generation = this.generation;
+    // Show the same connecting state as a loaded transport while the chunk
+    // arrives, and keep resizes from the wait so the shell opens at the
+    // terminal's current size.
+    this.status.value = 'connecting';
+    this.error.value = '';
+    const size = { cols, rows };
+    this.pendingSize = size;
     let transport: ShellTransport;
     try {
       transport = await this.loadTransport();
@@ -178,9 +187,11 @@ export class ShellStore {
       this.status.value = 'error';
       this.error.value = error instanceof Error ? error.message : 'Could not open the shell.';
       return;
+    } finally {
+      if (this.pendingSize === size) this.pendingSize = null;
     }
     if (!this.current(generation, sessionId)) return;
-    await transport.connect(cols, rows, sink);
+    await transport.connect(size.cols, size.rows, sink);
   }
 
   // Controls below act on a live terminal, which only exists once connect()
@@ -202,7 +213,14 @@ export class ShellStore {
   }
 
   resize(cols: number, rows: number): void {
-    this.transport?.resize(cols, rows);
+    if (this.transport) {
+      this.transport.resize(cols, rows);
+      return;
+    }
+    if (this.pendingSize && this.bindingActive()) {
+      this.pendingSize.cols = cols;
+      this.pendingSize.rows = rows;
+    }
   }
 
   async restart(cols: number, rows: number, sink: ShellSink): Promise<void> {

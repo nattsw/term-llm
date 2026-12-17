@@ -734,7 +734,21 @@ describe('ShellStore', () => {
 
     expect(endpoints.shellCreate).not.toHaveBeenCalled();
     expect(endpoints.shellStream).not.toHaveBeenCalled();
-    expect(store.status.value).toBe('idle');
+    // The superseded mount leaves the status for the next mount's connect.
+    expect(store.status.value).toBe('connecting');
+    store.dispose();
+  });
+
+  it('shows connecting and opens at the latest size while the transport chunk loads', async () => {
+    const { store, endpoints, sink } = setup();
+    store.show('session-one');
+    const connecting = store.connect(80, 24, sink);
+    expect(store.status.value).toBe('connecting');
+    store.resize(120, 40);
+    await connecting;
+
+    expect(endpoints.shellCreate).toHaveBeenCalledWith('session-one', 120, 40);
+    expect(endpoints.shellResize).not.toHaveBeenCalled();
     store.dispose();
   });
 });

@@ -358,6 +358,7 @@ describe('ShellStore', () => {
   it('applies authoritative collaboration state from mutation errors without optimism', async () => {
     const { store, endpoints } = setup();
     store.show('session-one');
+    await store.loadTransport();
     store.shellId.value = 'sh_one';
     store.status.value = 'running';
     const snapshot = {
@@ -398,6 +399,7 @@ describe('ShellStore', () => {
       }>();
       const { store, endpoints } = setup();
       store.show('session-one');
+      await store.loadTransport();
       store.shellId.value = 'sh_one';
       store.status.value = 'running';
       if (action !== 'enable') {
@@ -441,6 +443,7 @@ describe('ShellStore', () => {
   it('sends authoritative enable, interrupt, and disable identifiers', async () => {
     const { store, endpoints } = setup();
     store.show('session-one');
+    await store.loadTransport();
     store.shellId.value = 'sh_one';
     store.status.value = 'running';
     await store.enableCollaboration();
@@ -514,6 +517,7 @@ describe('ShellStore', () => {
     vi.useFakeTimers();
     const { store, endpoints } = setup();
     store.show('session-one');
+    await store.loadTransport();
     store.shellId.value = 'sh_one';
     store.status.value = 'running';
 
@@ -536,6 +540,7 @@ describe('ShellStore', () => {
       new APIError('browser input queue is full', 409, '', 'shell_input_busy'),
     );
     store.show('session-one');
+    await store.loadTransport();
     store.shellId.value = 'sh_one';
     store.status.value = 'running';
     store.collaborationEnabled.value = true;
@@ -589,6 +594,7 @@ describe('ShellStore', () => {
     for (const action of ['detach', 'rebind', 'restart', 'close'] as const) {
       const { store, endpoints, sink, setActiveSession } = setup();
       store.show('session-one');
+      await store.loadTransport();
       store.shellId.value = 'sh_one';
       store.status.value = 'running';
       store.input(`stale-${action}`);
@@ -617,6 +623,7 @@ describe('ShellStore', () => {
     const { store, endpoints, setActiveSession } = setup();
     vi.mocked(endpoints.shellInput).mockImplementation(() => pending.promise);
     store.show('session-one');
+    await store.loadTransport();
     store.shellId.value = 'sh_one';
     store.status.value = 'running';
     store.input('x'.repeat(60 * 1024));
@@ -655,6 +662,7 @@ describe('ShellStore', () => {
       const { store, endpoints, sink } = setup();
       vi.mocked(endpoints.shellInput).mockImplementation(() => pendingInput.promise);
       store.show('session-one');
+      await store.loadTransport();
       store.shellId.value = 'sh_one';
       store.status.value = 'running';
       store.input('old input');
@@ -695,6 +703,7 @@ describe('ShellStore', () => {
     vi.useFakeTimers();
     const { store, endpoints, sink, setActiveSession } = setup();
     store.show('session-one');
+    await store.loadTransport();
     store.shellId.value = 'sh_one';
     store.status.value = 'running';
     setActiveSession('session-two');
@@ -711,6 +720,21 @@ describe('ShellStore', () => {
     expect(endpoints.shellClose).not.toHaveBeenCalled();
     expect(store.visible.value).toBe(false);
     expect(store.sessionId.value).toBe('');
+    store.dispose();
+  });
+
+  it('drops a connect superseded while the transport chunk loads', async () => {
+    const { store, endpoints, sink } = setup();
+    store.show('session-one');
+    const connecting = store.connect(80, 24, sink);
+    // Closing and reopening the same session supersedes the pending mount.
+    store.back();
+    expect(store.show('session-one')).toBe(true);
+    await connecting;
+
+    expect(endpoints.shellCreate).not.toHaveBeenCalled();
+    expect(endpoints.shellStream).not.toHaveBeenCalled();
+    expect(store.status.value).toBe('idle');
     store.dispose();
   });
 });

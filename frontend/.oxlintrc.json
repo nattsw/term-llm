@@ -112,7 +112,7 @@
       }
     },
     {
-      "files": ["src/stores/live-store.ts", "src/stores/shell-store.ts"],
+      "files": ["src/stores/live-store.ts", "src/stores/shell-transport.ts"],
       "rules": {
         "no-useless-assignment": "off"
       }

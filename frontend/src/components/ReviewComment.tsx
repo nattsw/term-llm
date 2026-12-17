@@ -2,6 +2,7 @@ import '../styles/features/review-panels.css';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { DiffComment } from '../domain/types';
+import { submitShortcutLabel } from '../platform/browser';
 import { Icon } from './Icon';
 import { useMenuKeyboard } from './Menu';
 
@@ -265,7 +266,7 @@ export function ReviewComment({
                 }}
               />
               <div class="diff-comment-editor-actions">
-                <span class="diff-comment-shortcut">⌘/Ctrl + Enter to send</span>
+                <span class="diff-comment-shortcut">{submitShortcutLabel()} to send</span>
                 <button class="diff-comment-cancel" type="button" onClick={cancel}>
                   Cancel
                 </button>

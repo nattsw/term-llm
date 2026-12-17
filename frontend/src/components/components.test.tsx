@@ -10452,6 +10452,39 @@ describe('Preact-owned chat surfaces', () => {
     expect(store.decideApproval).toHaveBeenLastCalledWith(9, false, store.approval.value, false);
   });
 
+  it('moves through ask-user questions and submits with Cmd+Enter', async () => {
+    const store = createStore();
+    store.activeSessionId.value = 's1';
+    const prompt = {
+      sessionId: 's1',
+      callId: 'ask-1',
+      questions: [
+        { header: 'Plan', question: 'Which plan?', options: [{ label: 'Small' }] },
+        { header: 'Notes', question: 'Anything else?', options: [] },
+      ],
+    };
+    store.askUser.value = prompt;
+    store.answerAskUser = vi.fn(async () => {});
+    render(
+      <StoreContext.Provider value={store}>
+        <Modals />
+      </StoreContext.Provider>,
+    );
+    expect(screen.getByText('Ctrl+Enter for next question')).toBeVisible();
+    await userEvent.click(screen.getByRole('radio', { name: 'Small' }));
+    await userEvent.keyboard('{Meta>}{Enter}{/Meta}');
+    await userEvent.type(screen.getByPlaceholderText('Type your answer…'), 'None');
+    await userEvent.keyboard('{Meta>}{Enter}{/Meta}');
+    expect(store.answerAskUser).toHaveBeenCalledWith(
+      [
+        expect.objectContaining({ header: 'Plan', selected: 'Small' }),
+        expect.objectContaining({ header: 'Notes', selected: 'None', is_custom: true }),
+      ],
+      false,
+      prompt,
+    );
+  });
+
   it('prioritizes approval and ask-user prompts without losing the underlying modal', () => {
     const store = createStore();
     store.activeSessionId.value = 's1';

@@ -3,6 +3,7 @@ import { lazyComponent } from './lazyComponent';
 import { useRef, useState } from 'preact/hooks';
 import { useStore } from '../app/context';
 import { errorMessage } from '../domain/text';
+import { submitShortcutLabel } from '../platform/browser';
 import type { ApprovalPrompt, AskUserPrompt } from '../domain/types';
 import { Overlay } from './Overlay';
 
@@ -184,6 +185,8 @@ function AskUser({ interactionPrompt }: { interactionPrompt?: AskUserPrompt }) {
       setError(errorMessage(value));
     }
   };
+  const last = tab === prompt.questions.length - 1;
+  const proceed = () => (last ? void submit() : next());
   return (
     <Overlay
       title={
@@ -194,6 +197,11 @@ function AskUser({ interactionPrompt }: { interactionPrompt?: AskUserPrompt }) {
       close={false}
       onEscape={() => {
         if (!sending) dismiss();
+      }}
+      onKeyDown={(event) => {
+        if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey) || event.isComposing) return;
+        event.preventDefault();
+        if (!sending && !event.repeat) proceed();
       }}
     >
       <p>
@@ -262,6 +270,9 @@ function AskUser({ interactionPrompt }: { interactionPrompt?: AskUserPrompt }) {
         )}
       </fieldset>
       {error && <div class="modal-error">{error}</div>}
+      <p class="ask-user-shortcut">
+        {submitShortcutLabel()} {last ? 'to continue' : 'for next question'}
+      </p>
       <div class="modal-actions">
         <button class="btn" disabled={sending} onClick={dismiss}>
           {tab > 0 ? 'Back' : 'Dismiss'}
@@ -271,15 +282,9 @@ function AskUser({ interactionPrompt }: { interactionPrompt?: AskUserPrompt }) {
             {sending ? 'Cancelling…' : 'Cancel agent request'}
           </button>
         )}
-        {tab < prompt.questions.length - 1 ? (
-          <button class="btn primary" disabled={sending} onClick={next}>
-            Next
-          </button>
-        ) : (
-          <button class="btn primary" disabled={sending} onClick={() => void submit()}>
-            {sending ? 'Sending…' : 'Continue'}
-          </button>
-        )}
+        <button class="btn primary" disabled={sending} onClick={proceed}>
+          {last ? (sending ? 'Sending…' : 'Continue') : 'Next'}
+        </button>
       </div>
     </Overlay>
   );

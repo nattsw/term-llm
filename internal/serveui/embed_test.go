@@ -244,7 +244,9 @@ func TestProductionBundleSizeBudgets(t *testing.T) {
 		// modal and its styles lazy below.
 		// Side-action admission and receipt hooks leave the rebased entry at
 		// 547.58/164.34 kB. Keep the raw cap; the modal and exchange stay lazy.
-		"dist/app.js":                      {raw: 549_850, gzip: 164_650},
+		// The ask-user prompt's Cmd/Ctrl+Enter shortcut and its hint stay
+		// eager with the prompt: 549.02/164.69 kB. Keep the raw cap.
+		"dist/app.js":                      {raw: 549_850, gzip: 164_700},
 		"dist/chunks/FilePreviewModal.js":  {raw: 9_600, gzip: 3_800},
 		"dist/assets/FilePreviewModal.css": {raw: 4_800, gzip: 1_500},
 		"dist/chunks/branch-progress.js":   {raw: 7_700, gzip: 2_800},

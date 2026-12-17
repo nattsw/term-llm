@@ -1,5 +1,10 @@
 import type { AppConfig } from '../app/config';
 
+/** Names the Cmd/Ctrl+Enter submit shortcut the way this system writes it. */
+export function submitShortcutLabel(): string {
+  return /Mac|iPhone|iPad|iPod/.test(navigator.platform) ? '⌘ Enter' : 'Ctrl+Enter';
+}
+
 export function installVisualViewportSizing(): () => void {
   const viewport = window.visualViewport;
   const update = () => {

@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { observePopoverPosition, positionPopover, syncTokenCookie } from './browser';
+import {
+  observePopoverPosition,
+  positionPopover,
+  submitShortcutLabel,
+  syncTokenCookie,
+} from './browser';
 
 const originalVisualViewport = Object.getOwnPropertyDescriptor(window, 'visualViewport');
 
@@ -52,6 +57,17 @@ describe('popover positioning', () => {
     stop();
     expect(viewport.removeEventListener).toHaveBeenCalledWith('resize', expect.any(Function));
     expect(viewport.removeEventListener).toHaveBeenCalledWith('scroll', expect.any(Function));
+  });
+});
+
+describe('submit shortcut label', () => {
+  it('names Cmd on Apple systems and Ctrl elsewhere', () => {
+    const platform = vi.spyOn(navigator, 'platform', 'get');
+    platform.mockReturnValue('MacIntel');
+    expect(submitShortcutLabel()).toBe('⌘ Enter');
+    platform.mockReturnValue('Win32');
+    expect(submitShortcutLabel()).toBe('Ctrl+Enter');
+    platform.mockRestore();
   });
 });
 

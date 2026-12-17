@@ -37,6 +37,7 @@ export function Overlay({
   dismissDisabled = false,
   onClose,
   onEscape,
+  onKeyDown,
   className = '',
   id,
   focusContent = true,
@@ -50,6 +51,8 @@ export function Overlay({
   dismissDisabled?: boolean;
   onClose?: () => void;
   onEscape?: () => void;
+  /** Receives every dialog key press except an Escape that the overlay handles. */
+  onKeyDown?: (event: KeyboardEvent) => void;
   className?: string;
   id?: string;
   // focusContent=false keeps the opening focus on the dialog itself. A report
@@ -161,6 +164,7 @@ export function Overlay({
             }
             return;
           }
+          onKeyDown?.(event);
           trapOverlayFocus(event);
         }}
       >

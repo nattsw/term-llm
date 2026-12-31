@@ -3,6 +3,7 @@ package browserauth
 import (
 	"net/http"
 
+	"github.com/term-llm/term-llm/internal/app/serve/mcpweb"
 	"github.com/term-llm/term-llm/internal/passkeyauth"
 )
 
@@ -75,6 +76,14 @@ func (s *Handler) handlePasskeyPage(w http.ResponseWriter, r *http.Request) {
 		if s.bootstrapAvailable(r) {
 			http.Redirect(w, r, s.publicPath("/auth/setup"), http.StatusSeeOther)
 			return
+		}
+		if !s.web {
+			if principal, ok := s.AuthenticateRequest(r); ok && principal.SessionID != "" {
+				raw := r.URL.Query().Get("return")
+				target := mcpweb.HubOAuthReturnPath(s.basePath, s.passkey.Endpoint.SafeReturnPath(raw), raw)
+				http.Redirect(w, r, target, http.StatusSeeOther)
+				return
+			}
 		}
 	default:
 		http.NotFound(w, r)

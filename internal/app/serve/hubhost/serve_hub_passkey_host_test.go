@@ -119,6 +119,21 @@ func TestHubPasskeyOnlyStandaloneAssetsArePublic(t *testing.T) {
 	}
 }
 
+func TestHubPasskeyLoginReturnsSignedInBrowserToWidget(t *testing.T) {
+	s := newTestPasskeyHub(t, "/hub")
+	_, credential := hubTestAssertionCredential(t)
+	saved, err := s.passkey.Store.CommitFirstCredential(credential, "Local key")
+	must.NoErr(t, err)
+	issued, err := s.passkey.Sessions.Create(saved.RecordID)
+	must.NoErr(t, err)
+	req := httptest.NewRequest(http.MethodGet, "/hub/auth/login?return=%2Fhub%2Fnode%2Fpr-review%2Fwidgets%2Fpr-watch%2F", nil)
+	req.AddCookie(&http.Cookie{Name: browserauth.SessionCookieName, Value: issued.Token})
+	w := webtest.Serve(s.handler().ServeHTTP, req)
+	if w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/hub/node/pr-review/widgets/pr-watch/" {
+		t.Fatalf("status=%d location=%q", w.Code, w.Header().Get("Location"))
+	}
+}
+
 func TestHubPasskeyExpiredSessionSignalsMountedLogin(t *testing.T) {
 	s := newTestPasskeyHub(t, "/hub")
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
